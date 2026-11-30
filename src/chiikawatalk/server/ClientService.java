@@ -318,6 +318,25 @@ public class ClientService extends Thread {
                     );
 
                 /*
+                 * 채팅방 삭제 요청
+                 *
+                 * 형식: /delete 방번호
+                 * 실제 삭제 권한(방장 여부)은 ChatServer에서 확인한다.
+                 */
+                } else if (msg.equals("/delete") || msg.startsWith("/delete ")) {
+
+                    try {
+                        // /delete 뒤의 방 번호를 검증한 뒤 서버에 삭제를 요청한다.
+                        String idText = msg.substring("/delete".length()).trim();
+                        int roomId = Integer.parseInt(idText);
+                        if (roomId <= 0) throw new NumberFormatException();
+                        server.AppendText("[삭제 명령 수신] " + UserName + " / 방번호: " + roomId);
+                        server.deleteRoom(this, roomId);
+                    } catch (NumberFormatException e) {
+                        WriteOne("ERROR|삭제 형식: /delete 방번호");
+                    }
+
+                /*
                  * 채팅방 입장 요청
                  *
                  * 형식: /join 방번호 캐릭터ID

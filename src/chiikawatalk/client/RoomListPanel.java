@@ -12,6 +12,7 @@ public class RoomListPanel extends JPanel {
     private final JLabel status = new JLabel("채팅방 목록을 불러오는 중...");
     private final JButton create = new JButton("방 생성");
     private final JButton join = new JButton("입장");
+    private final JButton delete = new JButton("방 삭제");
     private final JButton refresh = new JButton("새로고침");
 
     public RoomListPanel(ChatClientView view) {
@@ -21,10 +22,17 @@ public class RoomListPanel extends JPanel {
         title.setFont(title.getFont().deriveFont(Font.BOLD, 19f));
         add(title, BorderLayout.NORTH);
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        // 삭제할 방을 선택하기 전에는 삭제 버튼을 비활성화한다.
+        delete.setEnabled(false);
+        list.addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                delete.setEnabled(connected && list.getSelectedValue() != null);
+            }
+        });
         add(new JScrollPane(list), BorderLayout.CENTER);
         JPanel bottom = new JPanel(new BorderLayout(5, 5));
         JPanel buttons = new JPanel();
-        buttons.add(create); buttons.add(join); buttons.add(refresh);
+        buttons.add(create); buttons.add(join); buttons.add(delete); buttons.add(refresh);
         bottom.add(status, BorderLayout.NORTH);
         bottom.add(buttons, BorderLayout.SOUTH);
         add(bottom, BorderLayout.SOUTH);
@@ -56,6 +64,30 @@ public class RoomListPanel extends JPanel {
             String character = CharacterSelectDialog.select(view);
             if (character != null) view.SendMessage("/join " + room.id + " " + character);
         });
+        // 삭제 요청은 서버가 방장 여부를 최종 검사한다.
+        delete.addActionListener(e -> {
+            RoomItem room = list.getSelectedValue();
+            if (room == null) {
+                setStatus("삭제할 채팅방을 선택하세요.");
+                return;
+            }
+
+            int answer = JOptionPane.showConfirmDialog(
+                    this,
+                    "[" + room.id + "] " + room.name + " 채팅방을 삭제할까요?\n"
+                    + "채팅 기록과 초대 정보도 함께 삭제됩니다.\n"
+                    + "현재 입장 중인 참여자는 자동으로 퇴장됩니다.\n"
+                    + "이 작업은 되돌릴 수 없습니다.",
+                    "채팅방 삭제 확인",
+                    JOptionPane.YES_NO_OPTION,
+                    JOptionPane.WARNING_MESSAGE
+            );
+            if (answer == JOptionPane.YES_OPTION) {
+                // 실제 삭제는 서버에서 방장 권한 및 저장 여부를 확인한다.
+                view.SendMessage("/delete " + room.id);
+                setStatus("[" + room.id + "] 삭제 요청 전송 중...");
+            }
+        });
         refresh.addActionListener(e -> view.SendMessage("/rooms"));
     }
 
@@ -80,7 +112,9 @@ public class RoomListPanel extends JPanel {
     public void setStatus(String message) { status.setText(message); }
     public void setConnected(boolean connected) {
         this.connected = connected;
-        create.setEnabled(connected); join.setEnabled(connected); refresh.setEnabled(connected);
+        create.setEnabled(connected); join.setEnabled(connected);
+        delete.setEnabled(connected && list.getSelectedValue() != null);
+        refresh.setEnabled(connected);
     }
     private static class RoomItem {
         final int id; final String name; final int count;

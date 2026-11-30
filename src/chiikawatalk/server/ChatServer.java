@@ -56,6 +56,8 @@ public class ChatServer {
             AppendText("=================================");
             AppendText("포트 번호: " + port);
             AppendText("서버 시작 완료");
+            // 아래 문구가 없으면 /delete를 지원하지 않는 이전 서버를 실행한 것이다.
+            AppendText("방 삭제 기능: 활성화 (/delete 방번호)");
             AppendText("클라이언트 접속 대기 중...");
             AppendText("=================================");
 
@@ -303,6 +305,50 @@ public class ChatServer {
         );
 
         broadcastRooms();
+    }
+
+    // 채팅방 삭제: 서버에서 방장 권한을 검사하고 저장 파일에도 반영한다.
+    synchronized void deleteRoom(ClientService requester, int roomId) {
+        // 삭제 권한은 Client 버튼 표시 여부와 관계없이 서버에서 최종 검사한다.
+        ChatRoom room = findRoom(roomId);
+        if (room == null) {
+            requester.WriteOne("ERROR|삭제할 채팅방을 찾을 수 없습니다.");
+            return;
+        }
+
+        if (!room.getOwner().equalsIgnoreCase(requester.getUserName())) {
+            requester.WriteOne("ERROR|방장만 채팅방을 삭제할 수 있습니다.");
+            return;
+        }
+
+        // 파일 저장에 실패하면 서버 메모리의 방 목록도 원래대로 복구한다.
+        int roomIndex = RoomVec.indexOf(room);
+        int storeIndex = store.rooms.indexOf(room);
+        RoomVec.remove(room);
+        store.rooms.remove(room);
+
+        try {
+            store.save();
+        } catch (IOException e) {
+            RoomVec.add(roomIndex, room);
+            store.rooms.add(storeIndex, room);
+            requester.WriteOne("ERROR|채팅방 삭제 정보를 저장하지 못했습니다.");
+            return;
+        }
+
+        // 삭제된 방에 입장 중인 사용자를 모두 퇴장시킨다.
+        // LEFT 수신 시 Client의 채팅 화면과 데스크톱 펫도 정리된다.
+        for (ClientService participant : room.getUsers()) {
+            room.removeUser(participant);
+            participant.setCurrentRoom(null, "");
+            participant.WriteOne("LEFT|" + roomId);
+            participant.WriteOne("INFO|채팅방이 삭제되어 자동으로 퇴장했습니다.");
+        }
+
+        requester.WriteOne("INFO|채팅방을 삭제했습니다.");
+        broadcastRooms();
+        AppendText("[방 삭제] " + room.getRoomName()
+                + " / 방장: " + requester.getUserName());
     }
 
     // 채팅방 입장
