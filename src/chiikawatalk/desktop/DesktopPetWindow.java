@@ -37,6 +37,8 @@ public class DesktopPetWindow extends JWindow {
     private static final int IMAGE_SIZE = 124;
 
     private final String nickname;
+    private final String soundFilename;
+    private javax.sound.sampled.Clip notificationClip;
     private final BufferedImage petImage;
     private final BufferedImage[] walkFrames;
     private int frameIndex = 0;
@@ -61,6 +63,7 @@ public class DesktopPetWindow extends JWindow {
         this.nickname = nickname;
         this.onRemove = onRemove;
         String filename = imageFilename(characterId);
+        soundFilename = filename.replace(".png", ".wav");
         String baseName = filename.substring(0, filename.length() - 4);
         petImage = loadImage(filename);
         walkFrames = new BufferedImage[] {
@@ -231,6 +234,58 @@ public class DesktopPetWindow extends JWindow {
         bubble.setLocation(x, y);
     }
 
+    // 음성 파일이 없거나 재생할 수 없으면 시스템 알림음 사용
+    public void playNotification() {
+        try {
+            if (notificationClip == null) {
+
+                String path =
+                    "/chiikawatalk/resources/sounds/"
+                    + soundFilename;
+
+                URL url = getClass().getResource(path);
+
+                System.out.println("[음성 경로] " + path);
+                System.out.println("[검색 결과] " + url);
+
+                if (url == null) {
+                    System.err.println("[오류] 음성 파일 없음");
+                    return;
+                }
+
+                try (javax.sound.sampled.AudioInputStream audio =
+                        javax.sound.sampled.AudioSystem
+                            .getAudioInputStream(url)) {
+
+                    System.out.println(
+                        "[오디오 형식] " + audio.getFormat()
+                    );
+
+                    javax.sound.sampled.Clip clip =
+                        javax.sound.sampled.AudioSystem.getClip();
+
+                    try {
+                        clip.open(audio);
+                        notificationClip = clip;
+                    } catch (Exception ex) {
+                        clip.close();
+                        throw ex;
+                    }
+                }
+            }
+
+            notificationClip.stop();
+            notificationClip.setFramePosition(0);
+            notificationClip.start();
+
+            System.out.println("[알림음 재생 성공] " + soundFilename);
+
+        } catch (Exception ex) {
+            System.err.println("[알림음 재생 실패]");
+            ex.printStackTrace();
+        }
+    }
+
     public void hideBubble() {
         bubbleHideTimer.stop();
         bubble.setVisible(false);
@@ -240,6 +295,7 @@ public class DesktopPetWindow extends JWindow {
     public void setVisible(boolean visible) {
         super.setVisible(visible);
         if (!visible && bubble != null) bubble.setVisible(false);
+        if (!visible && notificationClip != null) notificationClip.stop();
     }
 
     public void setMovementEnabled(boolean enabled) {
@@ -247,6 +303,7 @@ public class DesktopPetWindow extends JWindow {
     }
 
     public void closePet() {
+        if (notificationClip != null) { notificationClip.close(); notificationClip = null; }
         walkTimer.stop();
         animationTimer.stop();
         bubbleHideTimer.stop();
