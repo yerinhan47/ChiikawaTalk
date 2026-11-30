@@ -347,6 +347,14 @@ public class ClientService extends Thread {
                         );
                     }
 
+                // 영구 탈퇴 요청: /quitroom 방번호
+                } else if (msg.startsWith("/quitroom ")) {
+                    try {
+                        server.quitRoom(this, Integer.parseInt(msg.substring(10).trim()));
+                    } catch (NumberFormatException e) {
+                        WriteOne("ERROR|탈퇴 형식: /quitroom 방번호");
+                    }
+
                 // 현재 채팅방 퇴장 요청
                 } else if (msg.equals("/leave")) {
 

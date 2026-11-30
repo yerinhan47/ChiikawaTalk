@@ -12,6 +12,7 @@ public class RoomListPanel extends JPanel {
     private final JLabel status = new JLabel("채팅방 목록을 불러오는 중...");
     private final JButton create = new JButton("방 생성");
     private final JButton join = new JButton("입장");
+    private final JButton quit = new JButton("방 나가기");
     private final JButton refresh = new JButton("새로고침");
 
     public RoomListPanel(ChatClientView view) {
@@ -24,7 +25,7 @@ public class RoomListPanel extends JPanel {
         add(new JScrollPane(list), BorderLayout.CENTER);
         JPanel bottom = new JPanel(new BorderLayout(5, 5));
         JPanel buttons = new JPanel();
-        buttons.add(create); buttons.add(join); buttons.add(refresh);
+        buttons.add(create); buttons.add(join); buttons.add(quit); buttons.add(refresh);
         bottom.add(status, BorderLayout.NORTH);
         bottom.add(buttons, BorderLayout.SOUTH);
         add(bottom, BorderLayout.SOUTH);
@@ -56,6 +57,12 @@ public class RoomListPanel extends JPanel {
             String character = CharacterSelectDialog.select(view);
             if (character != null) view.SendMessage("/join " + room.id + " " + character);
         });
+        // 목록에서 선택한 방도 입장하지 않고 영구 탈퇴할 수 있다.
+        quit.addActionListener(e -> {
+            RoomItem room = list.getSelectedValue();
+            if (room == null) { setStatus("나갈 채팅방을 선택하세요."); return; }
+            view.confirmQuitRoom(room.id);
+        });
         refresh.addActionListener(e -> view.SendMessage("/rooms"));
     }
 
@@ -80,7 +87,7 @@ public class RoomListPanel extends JPanel {
     public void setStatus(String message) { status.setText(message); }
     public void setConnected(boolean connected) {
         this.connected = connected;
-        create.setEnabled(connected); join.setEnabled(connected); refresh.setEnabled(connected);
+        create.setEnabled(connected); join.setEnabled(connected); refresh.setEnabled(connected); quit.setEnabled(connected);
     }
     private static class RoomItem {
         final int id; final String name; final int count;

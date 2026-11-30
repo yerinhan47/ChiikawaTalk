@@ -206,7 +206,7 @@ public class ChatServer {
                   .append("|")
                   .append(room.getRoomName())
                   .append("|")
-                  .append(room.getUserCount());
+                  .append(room.getMemberCount());
         }
 
         return result.toString();
@@ -398,6 +398,59 @@ public class ChatServer {
             "[방 퇴장] " + room.getRoomName()
             + " / " + user.getUserName()
         );
+    }
+
+    // 영구 탈퇴: 저장 성공 후에만 화면과 접속 상태를 변경한다.
+    synchronized void quitRoom(ClientService user, int roomId) {
+        ChatRoom room = findRoom(roomId);
+        if (room == null || !room.canJoin(user.getUserName())) {
+            user.WriteOne("ERROR|탈퇴할 수 없는 채팅방입니다.");
+            sendRooms(user);
+            return;
+        }
+        Set<String> previous = room.getAllowed();
+        room.removeMember(user.getUserName());
+        boolean deleted = room.getMemberCount() <= 1;
+        int roomIndex = RoomVec.indexOf(room);
+        int storeIndex = store.rooms.indexOf(room);
+        if (deleted) {
+            RoomVec.remove(room);
+            store.rooms.remove(room);
+        }
+        try {
+            store.save();
+        } catch (IOException ex) {
+            // 저장 실패 시 권한과 방 목록을 원래 상태로 복구한다.
+            room.restoreMembers(previous);
+            if (deleted) {
+                RoomVec.add(roomIndex, room);
+                store.rooms.add(storeIndex, room);
+            }
+            user.WriteOne("ERROR|채팅방 탈퇴 저장 실패");
+            return;
+        }
+        // 삭제된 방에 접속 중인 모든 사용자도 목록 화면으로 돌려보낸다.
+        for (ClientService member : room.getUsers()) {
+            if (deleted || member == user) {
+                room.removeUser(member);
+                member.setCurrentRoom(null, "");
+                member.WriteOne("LEFT|" + roomId);
+            }
+        }
+        if (!deleted) {
+            sendRoom(room, "NOTICE|" + roomId + "|" + user.getUserName() + "님이 채팅방에서 나갔습니다.");
+            sendMembers(room);
+        }
+        broadcastRooms();
+        user.WriteOne("INFO|채팅방에서 나갔습니다.");
+        if (deleted) {
+            for (ClientService member : getUsers()) {
+                if (member != user && room.canJoin(member.getUserName())) {
+                    member.WriteOne("INFO|남은 인원이 1명 이하이므로 채팅방이 삭제되었습니다.");
+                }
+            }
+        }
+        AppendText("[영구 탈퇴] " + roomId + " / " + user.getUserName() + (deleted ? " (방 삭제)" : ""));
     }
 
     // 클라이언트 연결 종료

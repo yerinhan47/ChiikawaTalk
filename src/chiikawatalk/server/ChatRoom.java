@@ -72,6 +72,14 @@ public class ChatRoom {
         return new TreeSet<>(allowed);
     }
 
+    // 영구 소속 인원: 접속 중인 users와 별도로 관리한다.
+    int getMemberCount() { return allowed.size(); }
+    void removeMember(String name) { allowed.remove(name); }
+    void restoreMembers(Set<String> names) {
+        allowed.clear();
+        allowed.addAll(names);
+    }
+
     // 저장된 채팅 기록 반환
     Vector<String> getHistory() {
         return history;

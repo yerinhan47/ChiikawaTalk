@@ -115,7 +115,7 @@ public class ChatClientView extends JFrame {
 
         roomTitle = new JLabel("채팅방");
 
-        roomTitle.setBounds(12, 8, 430, 28);
+        roomTitle.setBounds(12, 8, 300, 28);
 
         chatPanel.add(roomTitle);
 
@@ -124,6 +124,11 @@ public class ChatClientView extends JFrame {
         btnLeave.setBounds(460, 8, 120, 28);
 
         chatPanel.add(btnLeave);
+        // 목록으로 돌아가는 동작은 기존 /leave 명령을 유지한다.
+        JButton back = new JButton("목록으로");
+        back.setBounds(330, 8, 120, 28);
+        back.addActionListener(e -> SendMessage("/leave"));
+        chatPanel.add(back);
 
         textArea = new JTextPane();
 
@@ -231,7 +236,7 @@ public class ChatClientView extends JFrame {
 
             btnEmoji.addActionListener(e -> chooseEmoji());
 
-            btnLeave.addActionListener(e -> SendMessage("/leave"));
+            btnLeave.addActionListener(e -> confirmQuitRoom(currentRoomId));
 
             addWindowListener(new WindowAdapter() {
 
@@ -526,6 +531,15 @@ public class ChatClientView extends JFrame {
 
         AppendText("\n");
 
+    }
+
+    // 서버의 탈퇴 성공 응답을 받은 후 기존 LEFT/ROOMS 처리로 화면을 갱신한다.
+    void confirmQuitRoom(int roomId) {
+        if (closed || roomId < 0) return;
+        int answer = JOptionPane.showConfirmDialog(this,
+            "채팅방에서 나가시겠습니까?\n다시 입장할 수 없으며 남은 인원이 1명 이하이면 방이 삭제됩니다.",
+            "채팅방 나가기", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (answer == JOptionPane.YES_OPTION) SendMessage("/quitroom " + roomId);
     }
 
     private void showStatus(String msg) {

@@ -309,6 +309,9 @@ final class ServerStore {
                     allowed
                 );
 
+                // 생성자가 이미 탈퇴했더라도 저장된 권한만 복원한다.
+                room.restoreMembers(allowed);
+
                 // 채팅방의 저장된 메시지 개수
                 int nh = count(
                     in,
