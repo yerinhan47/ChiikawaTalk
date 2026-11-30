@@ -102,8 +102,16 @@ public class ChatClientView extends JFrame {
             btnEmoji.addActionListener(e -> chooseEmoji());
             btnLeave.addActionListener(e -> SendMessage("/leave"));
             addWindowListener(new WindowAdapter() {
+<<<<<<< Updated upstream
                 @Override public void windowClosed(WindowEvent e) {
                     closeSocket();
+=======
+                @Override 
+                public void windowClosed(WindowEvent e) {
+                    closeSocket();
+                    petManager.clear();
+                    
+>>>>>>> Stashed changes
                     main.setVisible(true);
                 }
             });
@@ -160,12 +168,21 @@ public class ChatClientView extends JFrame {
                     serverError = false;
                     currentRoomId = Integer.parseInt(data[1]);
                     roomTitle.setText(data[2] + " / " + CharacterSelectDialog.characterName(data[3]));
+<<<<<<< Updated upstream
+=======
+                    petManager.clear();
+>>>>>>> Stashed changes
                     textArea.setText(""); members.clear();
                     cards.show(contentPane, "CHAT");
                     txtInput.requestFocusInWindow(); break;
                 case "LEFT":
                     if (Integer.parseInt(data[1]) != currentRoomId) return;
                     currentRoomId = -1; members.clear();
+<<<<<<< Updated upstream
+=======
+                    petManager.clear();
+                    petManager.hideBubbles();
+>>>>>>> Stashed changes
                     homeTabs.setSelectedComponent(roomList);
                     cards.show(contentPane, "ROOMS"); break;
                 case "NOTICE":
@@ -173,20 +190,51 @@ public class ChatClientView extends JFrame {
                         AppendText("[안내] " + data[2] + "\n");
                     break;
                 case "CHAT":
+<<<<<<< Updated upstream
                     if (data.length == 4 && Integer.parseInt(data[1]) == currentRoomId)
                         AppendText(data[2] + " : " + data[3] + "\n");
                     break;
                 case "EMOJI":
                     if (data.length == 4 && Integer.parseInt(data[1]) == currentRoomId)
+=======
+                    if (data.length == 4 && Integer.parseInt(data[1]) == currentRoomId) {
+                        AppendText(data[2] + " : " + data[3] + "\n");
+                        if (!data[2].equalsIgnoreCase(UserName)) {
+                            petManager.showMessage(data[2], data[3]);
+                        }
+                    }
+                    break;
+
+                case "EMOJI":
+                    if (data.length == 4 && Integer.parseInt(data[1]) == currentRoomId)
+>>>>>>> Stashed changes
                         AppendEmoji(data[2], data[3]);
                     break;
                 case "MEMBERS":
+<<<<<<< Updated upstream
                     if (Integer.parseInt(data[1]) == currentRoomId) members.clear();
                     break;
                 case "MEMBER":
                     if (data.length == 4 && Integer.parseInt(data[1]) == currentRoomId)
                         members.addElement(data[2] + " / " + CharacterSelectDialog.characterName(data[3]));
                     break;
+=======
+                    if (Integer.parseInt(data[1]) == currentRoomId) {
+                        members.clear();
+                        petManager.clear();
+                    }
+                    break;
+                    
+                case "MEMBER":
+                    if (data.length == 4 && Integer.parseInt(data[1]) == currentRoomId) {
+                        members.addElement(data[2] + " / " + CharacterSelectDialog.characterName(data[3]));
+                        if (!data[2].equalsIgnoreCase(UserName)) {
+                            petManager.ensurePet(data[2], data[3]);
+                        }
+                    }
+                    break;
+                    
+>>>>>>> Stashed changes
                 default: AppendText(msg + "\n");
             }
         } catch (NumberFormatException ignored) { }
@@ -260,6 +308,14 @@ public class ChatClientView extends JFrame {
     }
     private void closeSocket() {
         closed = true;
+<<<<<<< Updated upstream
         if (socket != null) try { socket.close(); } catch (IOException ignored) { }
+=======
+        petManager.clear();
+
+        if (socket != null) 
+        	try { socket.close(); } catch (IOException ignored) { }
+
+>>>>>>> Stashed changes
     }
 }
