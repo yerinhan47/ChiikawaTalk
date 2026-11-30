@@ -7,6 +7,8 @@ import java.awt.event.*;
 import java.io.*;
 
 import java.net.Socket;
+import java.util.Map;
+import java.util.TreeMap;
 
 import javax.swing.*;
 
@@ -44,7 +46,12 @@ public class ChatClientView extends JFrame {
 
     private final JLabel roomTitle;
 
-    private final DefaultListModel<String> members = new DefaultListModel<>();
+    // 참여자마다 독립적인 데스크톱 펫 ON/OFF 버튼을 표시한다.
+    private final JPanel memberControlsPanel = new JPanel();
+    private final Map<String, MemberPetControl> memberControls =
+        new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    private final Map<String, Boolean> previousPetStates =
+        new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
     private final DesktopPetManager petManager = new DesktopPetManager();
 
@@ -140,10 +147,12 @@ public class ChatClientView extends JFrame {
 
         chatPanel.add(memberTitle);
 
-        JScrollPane memberPane = new JScrollPane(new JList<>(members));
-
+        memberControlsPanel.setLayout(new BoxLayout(memberControlsPanel, BoxLayout.Y_AXIS));
+        memberControlsPanel.setBorder(BorderFactory.createEmptyBorder(4, 3, 4, 3));
+        JScrollPane memberPane = new JScrollPane(memberControlsPanel);
+        memberPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        memberPane.getVerticalScrollBar().setUnitIncrement(12);
         memberPane.setBounds(435, 70, 150, 292);
-
         chatPanel.add(memberPane);
 
         lblUserName = new JLabel(username + ">");
@@ -311,8 +320,8 @@ public class ChatClientView extends JFrame {
 
                     roomTitle.setText(data[2] + " / " + CharacterSelectDialog.characterName(data[3]));
 
-                    petManager.clear();
-                    textArea.setText(""); members.clear();
+                    resetMemberControls(false);
+                    textArea.setText("");
 
                     cards.show(contentPane, "CHAT");
 
@@ -322,10 +331,8 @@ public class ChatClientView extends JFrame {
 
                     if (Integer.parseInt(data[1]) != currentRoomId) return;
 
-                    currentRoomId = -1; members.clear();
-                    petManager.clear();
-
-                    petManager.hideBubbles();
+                    currentRoomId = -1;
+                    resetMemberControls(false);
 
                     homeTabs.setSelectedComponent(roomList);
 
@@ -365,8 +372,7 @@ public class ChatClientView extends JFrame {
                 case "MEMBERS":
 
                     if (Integer.parseInt(data[1]) == currentRoomId) {
-                        members.clear();
-                        petManager.clear();
+                        resetMemberControls(true);
                     }
 
                     break;
@@ -374,10 +380,7 @@ public class ChatClientView extends JFrame {
                 case "MEMBER":
 
                     if (data.length == 4 && Integer.parseInt(data[1]) == currentRoomId) {
-                        members.addElement(data[2] + " / " + CharacterSelectDialog.characterName(data[3]));
-                        if (!data[2].equalsIgnoreCase(UserName)) {
-                            petManager.ensurePet(data[2], data[3]);
-                        }
+                        addMemberControl(data[2], data[3]);
                     }
 
                     break;
@@ -511,10 +514,91 @@ public class ChatClientView extends JFrame {
             petManager.hideBubbles();
             btnSend.setEnabled(false); txtInput.setEnabled(false);
 
-            btnEmoji.setEnabled(false); btnLeave.setEnabled(false); roomList.setConnected(false); friendList.setConnected(false);
+            btnEmoji.setEnabled(false); btnLeave.setEnabled(false);
+            roomList.setConnected(false); friendList.setConnected(false);
 
         }
 
+    }
+
+    // 새로운 방에 입장하면 OFF로 초기화하고, 같은 방의 참여자 갱신 때는 설정을 기억한다.
+    private void resetMemberControls(boolean keepExistingSettings) {
+        previousPetStates.clear();
+        if (keepExistingSettings) {
+            for (Map.Entry<String, MemberPetControl> entry : memberControls.entrySet()) {
+                previousPetStates.put(entry.getKey(), entry.getValue().enabled);
+            }
+        }
+
+        petManager.clear();
+        memberControls.clear();
+        memberControlsPanel.removeAll();
+        memberControlsPanel.revalidate();
+        memberControlsPanel.repaint();
+    }
+
+    // MEMBER 한 명당 UI 행과 전용 펫 ON/OFF 버튼을 하나씩 생성한다.
+    private void addMemberControl(String nickname, String characterId) {
+        if (memberControls.containsKey(nickname)) return;
+
+        boolean wasEnabled = previousPetStates.getOrDefault(nickname, false);
+        MemberPetControl control = new MemberPetControl(nickname, characterId, wasEnabled);
+        memberControls.put(nickname, control);
+
+        JPanel row = new JPanel(new BorderLayout(2, 3));
+        row.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(new Color(220, 220, 220)),
+            BorderFactory.createEmptyBorder(3, 4, 3, 4)));
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row.setPreferredSize(new Dimension(130, 61));
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 61));
+
+        JLabel nameLabel = new JLabel(nickname + " / "
+            + CharacterSelectDialog.characterName(characterId));
+        nameLabel.setFont(nameLabel.getFont().deriveFont(11f));
+        nameLabel.setToolTipText(nickname + " / "
+            + CharacterSelectDialog.characterName(characterId));
+        row.add(nameLabel, BorderLayout.NORTH);
+
+        control.button.setFont(control.button.getFont().deriveFont(11f));
+        updateMemberButton(control);
+        control.button.addActionListener(e -> {
+            control.enabled = !control.enabled;
+            updateMemberButton(control);
+            if (control.enabled) {
+                // 이 사람의 캐릭터만 생성한다. 기존 펫의 이동 타이머는 자동으로 동작한다.
+                petManager.addPet(control.nickname, control.characterId);
+            } else {
+                // 다른 사용자의 캐릭터에는 영향을 주지 않는다.
+                petManager.removePet(control.nickname);
+            }
+        });
+        row.add(control.button, BorderLayout.CENTER);
+        memberControlsPanel.add(row);
+        memberControlsPanel.revalidate();
+        memberControlsPanel.repaint();
+
+        // 같은 채팅방에서 사용자 목록만 갱신되었다면 이전 ON 상태를 복원한다.
+        if (control.enabled) petManager.addPet(control.nickname, control.characterId);
+    }
+
+    private void updateMemberButton(MemberPetControl control) {
+        control.button.setText(control.enabled ? "펫 끄기 (ON)" : "펫 켜기 (OFF)");
+        control.button.setToolTipText(control.nickname + "의 데스크톱 펫 "
+            + (control.enabled ? "숨기기" : "표시하기"));
+    }
+
+    private static final class MemberPetControl {
+        final String nickname;
+        final String characterId;
+        final JButton button = new JButton();
+        boolean enabled;
+
+        MemberPetControl(String nickname, String characterId, boolean enabled) {
+            this.nickname = nickname;
+            this.characterId = characterId;
+            this.enabled = enabled;
+        }
     }
 
     private void closeSocket() {
