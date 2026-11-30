@@ -38,6 +38,10 @@ public class DesktopPetWindow extends JWindow {
 
     private final String nickname;
     private final BufferedImage petImage;
+    private final BufferedImage[] walkFrames;
+    private int frameIndex = 0;
+    private static final int FRAME_DELAY = 150;
+    private final Timer animationTimer;
     private final Timer walkTimer;
     private final PetCanvas canvas = new PetCanvas();
     private final Runnable onRemove;
@@ -56,15 +60,12 @@ public class DesktopPetWindow extends JWindow {
                             int slot, Runnable onRemove) throws IOException {
         this.nickname = nickname;
         this.onRemove = onRemove;
-        URL imageUrl = DesktopPetWindow.class.getResource(
-            "/chiikawatalk/resources/characters/" + imageFilename(characterId));
-        if (imageUrl == null) {
-            throw new IOException("캐릭터 PNG를 찾을 수 없습니다: " + characterId);
-        }
-        petImage = ImageIO.read(imageUrl);
-        if (petImage == null) {
-            throw new IOException("PNG 파일을 읽을 수 없습니다: " + imageUrl);
-        }
+        String filename = imageFilename(characterId);
+        String baseName = filename.substring(0, filename.length() - 4);
+        petImage = loadImage(filename);
+        walkFrames = new BufferedImage[] {
+            petImage, loadImage(baseName + "_1.png"), loadImage(baseName + "_2.png")
+        };
 
         JPanel bubblePanel = new JPanel(new BorderLayout());
         bubblePanel.setBackground(new Color(255, 250, 225));
@@ -131,6 +132,16 @@ public class DesktopPetWindow extends JWindow {
 
         walkTimer = new Timer(35, e -> { walkOneStep(); updateBubblePosition(); });
         walkTimer.start();
+        // 이동 중에만 프레임을 순환한다.
+        animationTimer = new Timer(FRAME_DELAY, e -> {
+            if (movementEnabled && !dragging && isVisible()) {
+                frameIndex = (frameIndex + 1) % walkFrames.length;
+            } else {
+                frameIndex = 0;
+            }
+            canvas.repaint();
+        });
+        animationTimer.start();
     }
 
     private static String imageFilename(String characterId) {
@@ -140,6 +151,15 @@ public class DesktopPetWindow extends JWindow {
             case "USAGI": return "usagi.png";
             default: throw new IllegalArgumentException("지원하지 않는 캐릭터 ID: " + characterId);
         }
+    }
+
+    private BufferedImage loadImage(String filename) throws IOException {
+        URL imageUrl = DesktopPetWindow.class.getResource(
+            "/chiikawatalk/resources/characters/" + filename);
+        if (imageUrl == null) throw new IOException("캐릭터 PNG를 찾을 수 없습니다: " + filename);
+        BufferedImage image = ImageIO.read(imageUrl);
+        if (image == null) throw new IOException("PNG 파일을 읽을 수 없습니다: " + filename);
+        return image;
     }
 
     private boolean maybeShowPopup(MouseEvent e) {
@@ -228,6 +248,7 @@ public class DesktopPetWindow extends JWindow {
 
     public void closePet() {
         walkTimer.stop();
+        animationTimer.stop();
         bubbleHideTimer.stop();
         bubble.dispose();
         dispose();
@@ -246,11 +267,12 @@ public class DesktopPetWindow extends JWindow {
                                    RenderingHints.VALUE_INTERPOLATION_BICUBIC);
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                                    RenderingHints.VALUE_ANTIALIAS_ON);
-                if (direction >= 0) {
-                    g.drawImage(petImage, 3, 0, IMAGE_SIZE, IMAGE_SIZE, null);
+                BufferedImage currentImage = walkFrames[frameIndex];
+                if (direction < 0) {
+                    g.drawImage(currentImage, 3, 0, IMAGE_SIZE, IMAGE_SIZE, null);
                 } else {
                     // 왼쪽으로 이동할 때 좌우 반전 (원본 이미지는 변경하지 않음).
-                    g.drawImage(petImage, 3 + IMAGE_SIZE, 0, -IMAGE_SIZE, IMAGE_SIZE, null);
+                    g.drawImage(currentImage, 3 + IMAGE_SIZE, 0, -IMAGE_SIZE, IMAGE_SIZE, null);
                 }
                 g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
                 int textWidth = g.getFontMetrics().stringWidth(nickname);

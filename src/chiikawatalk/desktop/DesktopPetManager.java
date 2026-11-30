@@ -16,16 +16,37 @@ public class DesktopPetManager {
 
     public void addPet(String nickname, String characterId) {
         onEdt(() -> {
-            removePetInternal(nickname);
+
+            // 닉네임이 유효하지 않으면 생성하지 않는다.
+            if (nickname == null || nickname.trim().isEmpty()) {
+                return;
+            }
+
+            // 이미 생성된 캐릭터가 있다면 중복 생성하지 않는다.
+            if (pets.containsKey(nickname)) {
+                return;
+            }
+
             try {
                 DesktopPetWindow window = new DesktopPetWindow(
-                    nickname, characterId, pets.size(), () -> removePet(nickname));
+                    nickname,
+                    characterId,
+                    pets.size(),
+                    () -> removePet(nickname)
+                );
+
                 pets.put(nickname, window);
+
                 window.setMovementEnabled(movementEnabled);
                 window.setVisible(visible);
+
             } catch (IOException | IllegalArgumentException ex) {
-                JOptionPane.showMessageDialog(null, ex.getMessage(),
-                    "캐릭터 표시 오류", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(
+                    null,
+                    ex.getMessage(),
+                    "캐릭터 표시 오류",
+                    JOptionPane.ERROR_MESSAGE
+                );
             }
         });
     }
