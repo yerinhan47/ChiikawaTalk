@@ -11,7 +11,10 @@ import javax.swing.SwingUtilities;
  */
 public class DesktopPetManager {
     private final Map<String, DesktopPetWindow> pets = new LinkedHashMap<>();
-    private volatile boolean visible = true;
+    private final Map<String, Boolean> petEnabled = new LinkedHashMap<>();
+    private volatile boolean soundEnabled = true;
+    // 전체 버튼의 마지막 상태 및 신규 캐릭터의 기본값
+    private boolean visible = true;
     private volatile boolean movementEnabled = true;
 
     public void addPet(String nickname, String characterId) {
@@ -38,7 +41,7 @@ public class DesktopPetManager {
                 pets.put(nickname, window);
 
                 window.setMovementEnabled(movementEnabled);
-                window.setVisible(visible);
+                window.setVisible(petEnabled.computeIfAbsent(nickname, name -> visible));
 
             } catch (IOException | IllegalArgumentException ex) {
                 JOptionPane.showMessageDialog(
@@ -60,7 +63,10 @@ public class DesktopPetManager {
     public void showMessage(String nickname, String message) {
         onEdt(() -> {
             DesktopPetWindow pet = pets.get(nickname);
-            if (pet != null) pet.showChatBubble(nickname, message);
+            if (pet != null && pet.isVisible()) {
+                pet.showChatBubble(nickname, message);
+                if (soundEnabled) pet.playNotification();
+            }
         });
     }
 
@@ -77,9 +83,18 @@ public class DesktopPetManager {
     private void removePetInternal(String nickname) {
         DesktopPetWindow existing = pets.remove(nickname);
         if (existing != null) existing.closePet();
+        petEnabled.remove(nickname);
     }
 
     public void clear() {
+        onEdt(() -> {
+            clearForRefresh();
+            petEnabled.clear();
+        });
+    }
+
+    // 참여자 목록 갱신 시 개별 숨김 설정 유지
+    public void clearForRefresh() {
         onEdt(() -> {
             for (DesktopPetWindow pet : pets.values()) pet.closePet();
             pets.clear();
@@ -87,11 +102,31 @@ public class DesktopPetManager {
     }
 
     public void setPetsVisible(boolean enabled) {
-        visible = enabled;
         onEdt(() -> {
-            for (DesktopPetWindow pet : pets.values()) pet.setVisible(enabled);
+            visible = enabled;
+            petEnabled.replaceAll((name, old) -> enabled);
+            pets.forEach((name, pet) -> {
+                petEnabled.put(name, enabled);
+                pet.setVisible(enabled);
+            });
         });
     }
+
+    // 아래 설정 조회 및 메뉴 호출은 EDT에서 수행한다.
+    public boolean isPetEnabled(String nickname) {
+        return petEnabled.getOrDefault(nickname, visible);
+    }
+
+    public void setPetEnabled(String nickname, boolean enabled) {
+        onEdt(() -> {
+            petEnabled.put(nickname, enabled);
+            DesktopPetWindow pet = pets.get(nickname);
+            if (pet != null) pet.setVisible(enabled);
+        });
+    }
+
+    public boolean isSoundEnabled() { return soundEnabled; }
+    public void setSoundEnabled(boolean enabled) { soundEnabled = enabled; }
 
     public boolean isPetsVisible() { return visible; }
 

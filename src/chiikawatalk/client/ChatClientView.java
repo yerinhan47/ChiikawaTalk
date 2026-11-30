@@ -45,6 +45,7 @@ public class ChatClientView extends JFrame {
     private final JLabel roomTitle;
 
     private final DefaultListModel<String> members = new DefaultListModel<>();
+    private final java.util.List<String> memberNames = new java.util.ArrayList<>();
 
     private final DesktopPetManager petManager = new DesktopPetManager();
 
@@ -140,9 +141,47 @@ public class ChatClientView extends JFrame {
 
         chatPanel.add(memberTitle);
 
-        JScrollPane memberPane = new JScrollPane(new JList<>(members));
+        JList<String> memberList = new JList<>(members);
+        JScrollPane memberPane = new JScrollPane(memberList);
+        memberList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        JButton petToggle = new JButton("펫 ON/OFF");
+        petToggle.setBounds(435, 330, 150, 30);
+        petToggle.addActionListener(e -> {
+            int index = memberList.getSelectedIndex();
+            if (index < 0 || index >= memberNames.size()) return;
+            String name = memberNames.get(index);
+            if (name.equalsIgnoreCase(UserName)) return;
+            petManager.setPetEnabled(name, !petManager.isPetEnabled(name));
+            memberList.repaint();
+        });
+        memberList.setCellRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> list,
+                    Object value, int index, boolean selected, boolean focus) {
+                super.getListCellRendererComponent(list, value, index, selected, focus);
+                if (index >= 0 && index < memberNames.size()) {
+                    String name = memberNames.get(index);
+                    if (!name.equalsIgnoreCase(UserName))
+                        setText(value + (petManager.isPetEnabled(name) ? " [ON]" : " [OFF]"));
+                }
+                return this;
+            }
+        });
+        JCheckBox soundToggle = new JCheckBox("알림음", true);
+        soundToggle.setBounds(435, 300, 150, 28);
+        soundToggle.addActionListener(e -> petManager.setSoundEnabled(soundToggle.isSelected()));
+        JButton allPetToggle = new JButton("전체 숨김");
+        allPetToggle.setBounds(435, 270, 150, 28);
+        allPetToggle.addActionListener(e -> {
+            boolean next = !petManager.isPetsVisible();
+            petManager.setPetsVisible(next);
+            allPetToggle.setText(next ? "전체 숨김" : "전체 표시");
+            memberList.repaint();
+        });
+        chatPanel.add(allPetToggle);
+        chatPanel.add(petToggle);
+        chatPanel.add(soundToggle);
 
-        memberPane.setBounds(435, 70, 150, 292);
+        memberPane.setBounds(435, 70, 150, 196);
 
         chatPanel.add(memberPane);
 
@@ -312,7 +351,7 @@ public class ChatClientView extends JFrame {
                     roomTitle.setText(data[2] + " / " + CharacterSelectDialog.characterName(data[3]));
 
                     petManager.clear();
-                    textArea.setText(""); members.clear();
+                    textArea.setText(""); memberNames.clear(); members.clear();
 
                     cards.show(contentPane, "CHAT");
 
@@ -322,7 +361,7 @@ public class ChatClientView extends JFrame {
 
                     if (Integer.parseInt(data[1]) != currentRoomId) return;
 
-                    currentRoomId = -1; members.clear();
+                    currentRoomId = -1; memberNames.clear(); members.clear();
                     petManager.clear();
 
                     petManager.hideBubbles();
@@ -365,8 +404,8 @@ public class ChatClientView extends JFrame {
                 case "MEMBERS":
 
                     if (Integer.parseInt(data[1]) == currentRoomId) {
-                        members.clear();
-                        petManager.clear();
+                        memberNames.clear(); members.clear();
+                        petManager.clearForRefresh();
                     }
 
                     break;
@@ -374,6 +413,7 @@ public class ChatClientView extends JFrame {
                 case "MEMBER":
 
                     if (data.length == 4 && Integer.parseInt(data[1]) == currentRoomId) {
+                        memberNames.add(data[2]);
                         members.addElement(data[2] + " / " + CharacterSelectDialog.characterName(data[3]));
                         if (!data[2].equalsIgnoreCase(UserName)) {
                             petManager.ensurePet(data[2], data[3]);
