@@ -26,7 +26,10 @@ public class ChatClientView extends JFrame {
 
     private final FriendListPanel friendList;
 
-    private final JTabbedPane homeTabs = new JTabbedPane();
+    private final CardLayout homeLayout = new CardLayout();
+    private final JPanel homePages = new JPanel(homeLayout);
+    private final java.util.Map<String,String> characterIds = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    private JButton friendsNav, roomsNav;
 
     private final JTextField txtInput;
 
@@ -38,7 +41,7 @@ public class ChatClientView extends JFrame {
 
     private final JButton btnLeave;
 
-    private final JTextPane textArea;
+    private final ChatTimeline textArea;
 
     private final JLabel lblUserName;
 
@@ -71,11 +74,11 @@ public class ChatClientView extends JFrame {
 
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
-        setSize(620, 470);
+        setSize(760, 560);
 
         setLocationRelativeTo(main);
 
-        setResizable(false);
+        setResizable(true);
 
         contentPane = new JPanel(cards);
 
@@ -85,28 +88,27 @@ public class ChatClientView extends JFrame {
 
         roomList = new RoomListPanel(this);
 
-        homeTabs.addTab("친구", friendList);
-
-        homeTabs.addTab("채팅", roomList);
-
-        JButton logout = new JButton("로그아웃");
-
+        homePages.add(friendList, "FRIENDS");
+        homePages.add(roomList, "ROOMS");
+        JPanel home = new JPanel(new BorderLayout(12,0));
+        JPanel rail = new JPanel();
+        rail.setLayout(new BoxLayout(rail, BoxLayout.Y_AXIS));
+        rail.setBorder(BorderFactory.createEmptyBorder(16,10,16,10));
+        JLabel logo = new JLabel(CharacterSelectDialog.loadIcon("characters/chiikawa.png",48));
+        logo.setAlignmentX(Component.CENTER_ALIGNMENT); rail.add(logo);
+        rail.add(Box.createVerticalStrut(22));
+        friendsNav = new UITheme.Button("친구"); roomsNav = new UITheme.Button("채팅");
+        JButton logout = new UITheme.Button("로그아웃");
+        for (JButton b : new JButton[]{friendsNav, roomsNav, logout}) {
+            b.setAlignmentX(Component.CENTER_ALIGNMENT); b.setMaximumSize(new Dimension(110,42));
+        }
+        friendsNav.addActionListener(e -> showHome(false));
+        roomsNav.addActionListener(e -> showHome(true));
         logout.addActionListener(e -> { SendMessage("/exit"); closeSocket(); dispose(); });
-
-        JPanel home = new JPanel(new BorderLayout());
-
-        home.add(homeTabs, BorderLayout.CENTER);
-
-        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-
-        footer.add(logout); home.add(footer, BorderLayout.SOUTH);
-
-        homeTabs.addChangeListener(e -> {
-
-            if (homeTabs.getSelectedComponent() == roomList) SendMessage("/rooms");
-
-        });
-
+        rail.add(friendsNav); rail.add(Box.createVerticalStrut(8)); rail.add(roomsNav);
+        rail.add(Box.createVerticalGlue()); rail.add(logout);
+        home.add(rail, BorderLayout.WEST); home.add(homePages, BorderLayout.CENTER);
+        friendsNav.setBackground(UITheme.PINK);
         contentPane.add(home, "ROOMS");
 
         // 기존 채팅 GUI는 좌표 배치 유지, 참여자와 이모티콘 영역 추가
@@ -119,20 +121,20 @@ public class ChatClientView extends JFrame {
 
         chatPanel.add(roomTitle);
 
-        btnLeave = new JButton("방 나가기");
+        btnLeave = new UITheme.Button("방 나가기");
 
         btnLeave.setBounds(460, 8, 120, 28);
 
         chatPanel.add(btnLeave);
         // 목록으로 돌아가는 동작은 기존 /leave 명령을 유지한다.
-        JButton back = new JButton("목록으로");
+        JButton back = new UITheme.Button("목록으로");
         back.setBounds(330, 8, 120, 28);
         back.addActionListener(e -> SendMessage("/leave"));
         chatPanel.add(back);
 
-        textArea = new JTextPane();
+        textArea = new ChatTimeline();
 
-        textArea.setEditable(false);
+
 
         JScrollPane scrollPane = new JScrollPane(textArea);
 
@@ -148,33 +150,41 @@ public class ChatClientView extends JFrame {
 
         JList<String> memberList = new JList<>(members);
         JScrollPane memberPane = new JScrollPane(memberList);
+        memberList.setFixedCellHeight(48);
         memberList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        JButton petToggle = new JButton("펫 ON/OFF");
-        petToggle.setBounds(435, 330, 150, 30);
-        petToggle.addActionListener(e -> {
-            int index = memberList.getSelectedIndex();
-            if (index < 0 || index >= memberNames.size()) return;
-            String name = memberNames.get(index);
-            if (name.equalsIgnoreCase(UserName)) return;
-            petManager.setPetEnabled(name, !petManager.isPetEnabled(name));
-            memberList.repaint();
+        // 렌더러는 스위치 모양을 그리고, 실제 클릭은 목록에서 처리한다.
+        memberList.setCellRenderer((list,value,index,selected,focus) -> {
+            JPanel row=new JPanel(new BorderLayout(5,0));
+            row.setBackground(selected?UITheme.CREAM:UITheme.WHITE);
+            row.setBorder(BorderFactory.createEmptyBorder(4,5,4,5));
+            if(index>=0 && index<memberNames.size()) {
+                String name=memberNames.get(index);
+                boolean mine=name.equalsIgnoreCase(UserName);
+                JLabel label=new JLabel(name+(mine?" (나)":""),UITheme.avatar(characterIds.get(name),30),JLabel.LEFT);
+                label.setForeground(UITheme.INK); row.add(label,BorderLayout.CENTER);
+                if(!mine) row.add(new UITheme.Switch("",petManager.isPetEnabled(name)),BorderLayout.EAST);
+            }
+            return row;
         });
-        memberList.setCellRenderer(new DefaultListCellRenderer() {
-            @Override public Component getListCellRendererComponent(JList<?> list,
-                    Object value, int index, boolean selected, boolean focus) {
-                super.getListCellRendererComponent(list, value, index, selected, focus);
-                if (index >= 0 && index < memberNames.size()) {
-                    String name = memberNames.get(index);
-                    if (!name.equalsIgnoreCase(UserName))
-                        setText(value + (petManager.isPetEnabled(name) ? " [ON]" : " [OFF]"));
-                }
-                return this;
+        Runnable toggleSelected=()->{
+            int i=memberList.getSelectedIndex();
+            if(i<0 || i>=memberNames.size()) return;
+            String name=memberNames.get(i);
+            if(name.equalsIgnoreCase(UserName)) return;
+            petManager.setPetEnabled(name,!petManager.isPetEnabled(name)); memberList.repaint();
+        };
+        memberList.addMouseListener(new java.awt.event.MouseAdapter(){
+            public void mouseClicked(java.awt.event.MouseEvent e){
+                int i=memberList.locationToIndex(e.getPoint());
+                if(SwingUtilities.isLeftMouseButton(e) && i>=0 && memberList.getCellBounds(i,i).contains(e.getPoint()) && e.getX()>=memberList.getWidth()-52){memberList.setSelectedIndex(i);toggleSelected.run();}
             }
         });
-        JCheckBox soundToggle = new JCheckBox("알림음", true);
+        memberList.getInputMap().put(KeyStroke.getKeyStroke("SPACE"),"togglePet");
+        memberList.getActionMap().put("togglePet",new AbstractAction(){public void actionPerformed(ActionEvent e){toggleSelected.run();}});
+        JCheckBox soundToggle = new UITheme.Switch("알림음", true);
         soundToggle.setBounds(435, 300, 150, 28);
         soundToggle.addActionListener(e -> petManager.setSoundEnabled(soundToggle.isSelected()));
-        JButton allPetToggle = new JButton("전체 숨김");
+        JButton allPetToggle = new UITheme.Button("전체 숨김");
         allPetToggle.setBounds(435, 270, 150, 28);
         allPetToggle.addActionListener(e -> {
             boolean next = !petManager.isPetsVisible();
@@ -183,14 +193,13 @@ public class ChatClientView extends JFrame {
             memberList.repaint();
         });
         chatPanel.add(allPetToggle);
-        chatPanel.add(petToggle);
         chatPanel.add(soundToggle);
 
         memberPane.setBounds(435, 70, 150, 196);
 
         chatPanel.add(memberPane);
 
-        lblUserName = new JLabel(username + ">");
+        lblUserName = new JLabel(UITheme.avatar("CHIIKAWA",28));
 
         lblUserName.setBounds(12, 375, 83, 35);
 
@@ -202,18 +211,45 @@ public class ChatClientView extends JFrame {
 
         chatPanel.add(txtInput);
 
-        btnEmoji = new JButton("이모티콘");
+        btnEmoji = new UITheme.Button("이모티콘");
 
         btnEmoji.setBounds(432, 375, 85, 35);
 
         chatPanel.add(btnEmoji);
 
-        btnSend = new JButton("Send");
+        btnSend = new UITheme.Button("전송");
 
         btnSend.setBounds(522, 375, 63, 35);
 
         chatPanel.add(btnSend);
 
+        // 레이아웃 관리자로 창 크기에 맞춰 자동 배치한다.
+        chatPanel.removeAll();
+        chatPanel.setLayout(new BorderLayout(12, 12));
+        chatPanel.setBorder(BorderFactory.createEmptyBorder(14,14,14,14));
+        JPanel header = new JPanel(new BorderLayout(8,8));
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT,8,0));
+        actions.add(back); actions.add(btnLeave);
+        header.add(roomTitle, BorderLayout.CENTER); header.add(actions, BorderLayout.EAST);
+        roomTitle.setFont(UITheme.FONT.deriveFont(Font.BOLD,18f));
+        chatPanel.add(header, BorderLayout.NORTH);
+        JPanel sidebar = new JPanel(new BorderLayout(6,8));
+        sidebar.setPreferredSize(new Dimension(185, 0));
+        sidebar.add(memberTitle, BorderLayout.NORTH); sidebar.add(memberPane, BorderLayout.CENTER);
+        JPanel controls = new JPanel(new GridLayout(2,1,0,7));
+        controls.add(allPetToggle); controls.add(soundToggle);
+        sidebar.add(controls, BorderLayout.SOUTH);
+        chatPanel.add(sidebar, BorderLayout.EAST); chatPanel.add(scrollPane, BorderLayout.CENTER);
+        JPanel composer = new JPanel(new BorderLayout(8,0));
+        JPanel sendActions = new JPanel(new FlowLayout(FlowLayout.RIGHT,6,0));
+        sendActions.add(btnEmoji); sendActions.add(btnSend);
+        composer.add(lblUserName, BorderLayout.WEST); composer.add(txtInput, BorderLayout.CENTER);
+        composer.add(sendActions, BorderLayout.EAST); chatPanel.add(composer, BorderLayout.SOUTH);
+        UITheme.apply(home); UITheme.apply(chatPanel); UITheme.primary(btnSend); btnLeave.setBackground(UITheme.PINK);
+        rail.setBackground(UITheme.SAND);
+        textArea.setBackground(UITheme.WHITE);
+        UITheme.windowIcon(this);
+        setMinimumSize(new Dimension(660,480));
         contentPane.add(chatPanel, "CHAT");
 
         cards.show(contentPane, "ROOMS");
@@ -354,9 +390,10 @@ public class ChatClientView extends JFrame {
                     currentRoomId = Integer.parseInt(data[1]);
 
                     roomTitle.setText(data[2] + " / " + CharacterSelectDialog.characterName(data[3]));
+                    lblUserName.setIcon(UITheme.avatar(data[3],28));
 
                     petManager.clear();
-                    textArea.setText(""); memberNames.clear(); members.clear();
+                    textArea.clear(); characterIds.clear(); characterIds.put(UserName, data[3]); memberNames.clear(); members.clear();
 
                     cards.show(contentPane, "CHAT");
 
@@ -371,7 +408,7 @@ public class ChatClientView extends JFrame {
 
                     petManager.hideBubbles();
 
-                    homeTabs.setSelectedComponent(roomList);
+                    showHome(true);
 
                     cards.show(contentPane, "ROOMS"); break;
 
@@ -388,7 +425,7 @@ public class ChatClientView extends JFrame {
                     if (data.length == 4 && Integer.parseInt(data[1]) == currentRoomId) {
 
                         // 기존 채팅창에는 본인과 상대방의 메시지를 모두 표시
-                        AppendText(data[2] + " : " + data[3] + "\n");
+                        appendChat(data[2], data[3]);
 
                         // 상대방이 보낸 메시지만 데스크톱 펫 말풍선으로 표시
                         if (!data[2].equalsIgnoreCase(UserName)) {
@@ -418,6 +455,7 @@ public class ChatClientView extends JFrame {
                 case "MEMBER":
 
                     if (data.length == 4 && Integer.parseInt(data[1]) == currentRoomId) {
+                        characterIds.put(data[2], data[3]);
                         memberNames.add(data[2]);
                         members.addElement(data[2] + " / " + CharacterSelectDialog.characterName(data[3]));
                         if (!data[2].equalsIgnoreCase(UserName)) {
@@ -481,7 +519,7 @@ public class ChatClientView extends JFrame {
 
             final String id = ids[i];
 
-            JButton button = new JButton(names[i], CharacterSelectDialog.loadIcon("emoticons/" + id + ".png", 72));
+            JButton button = new UITheme.Button(names[i], CharacterSelectDialog.loadIcon("emoticons/" + id + ".png", 72));
 
             button.setHorizontalTextPosition(SwingConstants.CENTER);
 
@@ -493,44 +531,33 @@ public class ChatClientView extends JFrame {
 
         }
 
-        dialog.add(panel); dialog.pack(); dialog.setLocationRelativeTo(this); dialog.setVisible(true);
+        UITheme.apply(panel); dialog.add(panel); dialog.pack(); dialog.setLocationRelativeTo(this); dialog.setVisible(true);
 
     }
 
     // JTextArea 대신 JTextPane: 텍스트와 이미지 출력
 
-    public void AppendText(String msg) {
-
-        if (!SwingUtilities.isEventDispatchThread()) {
-
-            SwingUtilities.invokeLater(() -> AppendText(msg)); return;
-
-        }
-
-        StyledDocument doc = textArea.getStyledDocument();
-
-        try { doc.insertString(doc.getLength(), msg, null); }
-
-        catch (BadLocationException e) { throw new IllegalStateException(e); }
-
-        textArea.setCaretPosition(doc.getLength());
-
+    // 기존 JTextPane을 유지하면서 내 메시지와 상대 메시지를 구분한다.
+    private void showHome(boolean rooms) {
+        homeLayout.show(homePages, rooms ? "ROOMS" : "FRIENDS");
+        friendsNav.setBackground(rooms ? UITheme.WHITE : UITheme.PINK);
+        roomsNav.setBackground(rooms ? UITheme.PINK : UITheme.WHITE);
+        if (rooms) SendMessage("/rooms");
     }
 
+    private void appendChat(String sender, String message) {
+        textArea.message(sender, message, null, sender.equalsIgnoreCase(UserName), characterIds.get(sender));
+    }
+    public void AppendText(String msg) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> AppendText(msg)); return;
+        }
+        textArea.notice(msg.trim());
+    }
     private void AppendEmoji(String nickname, String id) {
-
-        AppendText(nickname + " : ");
-
-        ImageIcon icon = CharacterSelectDialog.loadIcon("emoticons/" + id + ".png", 64);
-
-        if (icon == null) { AppendText("[" + id + "]\n"); return; }
-
-        textArea.setCaretPosition(textArea.getDocument().getLength());
-
-        textArea.insertIcon(icon);
-
-        AppendText("\n");
-
+        ImageIcon icon = CharacterSelectDialog.loadIcon("emoticons/" + id + ".png",64);
+        textArea.message(nickname, icon == null ? "[" + id + "]" : "", icon,
+                nickname.equalsIgnoreCase(UserName), characterIds.get(nickname));
     }
 
     // 서버의 탈퇴 성공 응답을 받은 후 기존 LEFT/ROOMS 처리로 화면을 갱신한다.

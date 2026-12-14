@@ -12,7 +12,7 @@ public class FriendListPanel extends JPanel {
     private final JLabel profileStatus = new JLabel("내 프로필 · 접속 중");
     private final JLabel count = new JLabel("친구 0명");
     private final JLabel status = new JLabel("친구 목록을 불러오는 중...");
-    private final JButton refresh = new JButton("새로고침");
+    private final JButton refresh = new UITheme.Button("새로고침");
     private boolean connected = true;
 
     public FriendListPanel(ChatClientView view, String nickname) {
@@ -22,7 +22,7 @@ public class FriendListPanel extends JPanel {
         title.setFont(title.getFont().deriveFont(Font.BOLD, 22f));
         JPanel top = new JPanel(new BorderLayout(6, 8));
         top.add(title, BorderLayout.NORTH);
-        JPanel profile = new JPanel(new BorderLayout(12, 4));
+        JPanel profile = new UITheme.Card(UITheme.WHITE,new BorderLayout(12, 4));
         profile.setBorder(BorderFactory.createEmptyBorder(8, 4, 8, 4));
         JLabel avatar = new JLabel(CharacterSelectDialog.loadIcon("characters/chiikawa.png", 64));
         profile.add(avatar, BorderLayout.WEST);
@@ -33,14 +33,20 @@ public class FriendListPanel extends JPanel {
         profile.add(info, BorderLayout.CENTER);
         top.add(profile, BorderLayout.CENTER); top.add(count, BorderLayout.SOUTH);
         add(top, BorderLayout.NORTH);
-        list.setFixedCellHeight(38);
+        list.setFixedCellHeight(52);
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setCellRenderer(new DefaultListCellRenderer() {
             @Override public Component getListCellRendererComponent(JList<?> l, Object value,
                     int index, boolean selected, boolean focus) {
-                JLabel label = (JLabel) super.getListCellRendererComponent(l, value, index, selected, focus);
-                label.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
-                return label;
+                FriendItem item=(FriendItem)value;
+                JPanel outer=new JPanel(new BorderLayout()); outer.setBackground(UITheme.WHITE);
+                outer.setBorder(BorderFactory.createEmptyBorder(3,6,3,6));
+                UITheme.Card card=new UITheme.Card(selected?UITheme.PINK:UITheme.CREAM,new BorderLayout(10,0));
+                card.setBorder(BorderFactory.createEmptyBorder(5,10,5,10));
+                card.add(new JLabel(UITheme.avatar(null,32)),BorderLayout.WEST);
+                JLabel label=new JLabel(item.name); label.setForeground(UITheme.INK); card.add(label,BorderLayout.CENTER);
+                JLabel state=new JLabel(item.online?"● 온라인":"○ 오프라인"); state.setForeground(item.online?UITheme.GREEN:UITheme.MUTED); card.add(state,BorderLayout.EAST);
+                outer.add(card); return outer;
             }
         });
         add(new JScrollPane(list), BorderLayout.CENTER);
@@ -48,6 +54,7 @@ public class FriendListPanel extends JPanel {
         JPanel buttons = new JPanel(); buttons.add(refresh);
         bottom.add(status, BorderLayout.NORTH); bottom.add(buttons, BorderLayout.SOUTH);
         add(bottom, BorderLayout.SOUTH);
+        UITheme.apply(this); profile.setBackground(UITheme.WHITE); info.setOpaque(false); profileStatus.setForeground(UITheme.GREEN);
         refresh.addActionListener(e -> view.SendMessage("/friends"));
     }
 

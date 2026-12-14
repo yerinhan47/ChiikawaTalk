@@ -10,17 +10,29 @@ public class RoomListPanel extends JPanel {
     private final JList<RoomItem> list = new JList<>(model);
     private boolean connected = true;
     private final JLabel status = new JLabel("채팅방 목록을 불러오는 중...");
-    private final JButton create = new JButton("방 생성");
-    private final JButton join = new JButton("입장");
-    private final JButton quit = new JButton("방 나가기");
-    private final JButton refresh = new JButton("새로고침");
+    private final JButton create = new UITheme.Button("방 생성");
+    private final JButton join = new UITheme.Button("입장");
+    private final JButton quit = new UITheme.Button("방 나가기");
+    private final JButton refresh = new UITheme.Button("새로고침");
 
     public RoomListPanel(ChatClientView view) {
         setLayout(new BorderLayout(10, 10));
         setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
-        JLabel title = new JLabel("치이카와 톡 - 채팅방 목록");
+        JLabel title = new JLabel("채팅방");
         title.setFont(title.getFont().deriveFont(Font.BOLD, 19f));
         add(title, BorderLayout.NORTH);
+        list.setFixedCellHeight(72);
+        list.setCellRenderer(new DefaultListCellRenderer() {
+            public Component getListCellRendererComponent(JList<?> l,Object v,int i,boolean selected,boolean focus) {
+                JLabel label=(JLabel)super.getListCellRendererComponent(l,v,i,selected,focus);
+                label.setBorder(BorderFactory.createEmptyBorder(8,14,8,14));
+                RoomItem item=(RoomItem)v;
+                JPanel outer=new JPanel(new BorderLayout()); outer.setBackground(UITheme.WHITE); outer.setBorder(BorderFactory.createEmptyBorder(4,6,4,6));
+                UITheme.Card card=new UITheme.Card(selected?UITheme.PINK:UITheme.CREAM,new BorderLayout(10,0)); card.setBorder(BorderFactory.createEmptyBorder(5,10,5,10));
+                card.add(new JLabel(UITheme.avatar(null,32)),BorderLayout.WEST);
+                JPanel info=new JPanel(new GridLayout(2,1)); info.setOpaque(false); JLabel name=new JLabel(item.name); name.setFont(UITheme.FONT.deriveFont(Font.BOLD)); name.setForeground(UITheme.INK); info.add(name); JLabel detail=new JLabel("참여자 "+item.count+"명 · 방 번호 "+item.id); detail.setForeground(UITheme.MUTED); info.add(detail); card.add(info); outer.add(card); return outer;
+            }
+        });
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         add(new JScrollPane(list), BorderLayout.CENTER);
         JPanel bottom = new JPanel(new BorderLayout(5, 5));
@@ -30,6 +42,7 @@ public class RoomListPanel extends JPanel {
         bottom.add(buttons, BorderLayout.SOUTH);
         add(bottom, BorderLayout.SOUTH);
 
+        UITheme.apply(this); UITheme.primary(create);
         create.addActionListener(e -> {
             String name = JOptionPane.showInputDialog(this, "채팅방 이름을 입력하세요.");
             if (name == null) return;

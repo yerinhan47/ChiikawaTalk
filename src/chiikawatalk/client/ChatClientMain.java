@@ -14,33 +14,36 @@ public class ChatClientMain extends JFrame {
     private final JPasswordField txtPassword = new JPasswordField(16);
     private final JTextField txtIpAddress = new JTextField(AppConfig.HOST, 16);
     private final JTextField txtPortNumber = new JTextField(String.valueOf(AppConfig.PORT), 16);
-    private final JButton btnLogin = new JButton("로그인");
-    private final JButton btnSignup = new JButton("회원가입");
+    private final JButton btnLogin = new UITheme.Button("로그인");
+    private final JButton btnSignup = new UITheme.Button("회원가입");
     private final JLabel status = new JLabel("별명과 비밀번호를 입력하세요.", SwingConstants.CENTER);
     private boolean connecting;
 
     public static void main(String[] args) {
-        EventQueue.invokeLater(() -> new ChatClientMain().setVisible(true));
+        EventQueue.invokeLater(() -> { UITheme.install(); new ChatClientMain().setVisible(true); });
     }
     public ChatClientMain() {
         setTitle("치이카와 톡 - 로그인");
+        UITheme.windowIcon(this);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBackground(new Color(255, 244, 214));
+        panel.setBackground(UITheme.CREAM);
         panel.setBorder(BorderFactory.createEmptyBorder(15, 18, 15, 18));
         GridBagConstraints g = new GridBagConstraints();
-        g.insets = new Insets(7, 5, 7, 5); g.fill = GridBagConstraints.HORIZONTAL;
+        g.insets = new Insets(10, 7, 10, 7); g.fill = GridBagConstraints.HORIZONTAL;
         JLabel title = new JLabel("치이카와 톡", SwingConstants.CENTER);
         title.setFont(title.getFont().deriveFont(Font.BOLD, 24f));
         title.setIcon(CharacterSelectDialog.loadIcon("characters/chiikawa.png", 64));
         g.gridx=0; g.gridy=0; g.gridwidth=2; panel.add(title,g);
-        row(panel,g,1,"별명",txtUserName); row(panel,g,2,"비밀번호",txtPassword);
-        row(panel,g,3,"서버 IP",txtIpAddress); row(panel,g,4,"포트",txtPortNumber);
-        g.gridx=0; g.gridy=5; g.gridwidth=2;
+        JLabel subtitle = new JLabel("친구들과 함께하는 작은 일상", SwingConstants.CENTER);
+        g.gridy=1; panel.add(subtitle,g);
+        row(panel,g,2,"별명",txtUserName); row(panel,g,3,"비밀번호",txtPassword);
+        row(panel,g,4,"서버 IP",txtIpAddress); row(panel,g,5,"포트",txtPortNumber);
+        g.gridx=0; g.gridy=6; g.gridwidth=2;
         JPanel buttons = new JPanel(new GridLayout(1,2,8,0)); buttons.setOpaque(false);
         buttons.add(btnLogin); buttons.add(btnSignup); panel.add(buttons,g);
-        g.gridy=6; panel.add(status,g);
-        setContentPane(panel); pack(); setSize(390,365); setLocationRelativeTo(null);
+        g.gridy=7; panel.add(status,g);
+        UITheme.apply(panel); UITheme.primary(btnLogin); setContentPane(panel); pack(); setSize(440,510); setLocationRelativeTo(null);
         setResizable(false);
         Myaction action = new Myaction();
         btnLogin.addActionListener(action); btnSignup.addActionListener(action);

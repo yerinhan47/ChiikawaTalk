@@ -16,13 +16,15 @@ public class CharacterSelectDialog extends JDialog {
         addCharacter(panel, "HACHIWARE", "하치와레", "hachiware.png");
         addCharacter(panel, "USAGI", "우사기", "usagi.png");
         add(panel, BorderLayout.CENTER);
-        JButton cancel = new JButton("취소");
+        JButton cancel = new UITheme.Button("취소");
         cancel.addActionListener(e -> dispose());
         add(cancel, BorderLayout.SOUTH);
-        pack(); setLocationRelativeTo(owner);
+        UITheme.apply(panel); UITheme.apply(cancel); pack(); setLocationRelativeTo(owner);
     }
     private void addCharacter(JPanel panel, String id, String name, String file) {
-        JButton button = new JButton(name, loadIcon("characters/" + file, 88));
+        JButton button = new UITheme.Button(name, loadIcon("characters/" + file, 88));
+        button.setPreferredSize(new Dimension(125,145));
+        button.setBackground(id.equals("CHIIKAWA") ? UITheme.PINK : id.equals("HACHIWARE") ? UITheme.BLUE : UITheme.YELLOW);
         button.setHorizontalTextPosition(SwingConstants.CENTER);
         button.setVerticalTextPosition(SwingConstants.BOTTOM);
         button.addActionListener(e -> { selected = id; dispose(); });
