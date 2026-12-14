@@ -64,6 +64,8 @@ public class DesktopPetWindow extends JWindow {
     // 채팅 메시지를 표시하는 텍스트 영역.
     private final Font bubbleFont = new Font("Malgun Gothic", Font.BOLD, 12);
     private java.util.List<String> bubbleLines = java.util.Collections.emptyList();
+    // 이모티콘 말풍선에 표시할 이미지. 텍스트 말풍선일 때는 null이다.
+    private BufferedImage bubbleEmojiImage;
     // 말풍선을 일정 시간 후 숨기는 타이머.
     private final Timer bubbleHideTimer;
     // 말풍선의 가로 및 세로 크기(픽셀).
@@ -125,17 +127,30 @@ public class DesktopPetWindow extends JWindow {
                         g.setColor(new Color(255, 250, 225));
                         g.fillRoundRect(5, 5, getWidth()-10, getHeight()-10, 25, 25);
                     }
-                    // 각 줄을 가로 중앙에, 전체 문단을 세로 중앙보다 약간 아래에 그린다.
-                    g.setFont(bubbleFont);
-                    g.setColor(new Color(65, 55, 45));
-                    g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
-                        RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                    FontMetrics fm = g.getFontMetrics();
-                    int centerY = (int) Math.round(getHeight() * 0.54);
-                    int y = centerY - bubbleLines.size() * fm.getHeight() / 2 + fm.getAscent();
-                    for (String line : bubbleLines) {
-                        g.drawString(line, (getWidth() - fm.stringWidth(line)) / 2, y);
-                        y += fm.getHeight();
+                    // 이모티콘 말풍선이면 이미지를 중앙에, 아니면 텍스트를 중앙에 그린다.
+                    if (bubbleEmojiImage != null) {
+                        int maxW = (int) Math.round(getWidth() * 0.52);
+                        int maxH = (int) Math.round(getHeight() * 0.48);
+                        double scale = Math.min((double) maxW / bubbleEmojiImage.getWidth(),
+                                                (double) maxH / bubbleEmojiImage.getHeight());
+                        scale = Math.min(scale, 1.0);
+                        int drawW = Math.max(1, (int) Math.round(bubbleEmojiImage.getWidth() * scale));
+                        int drawH = Math.max(1, (int) Math.round(bubbleEmojiImage.getHeight() * scale));
+                        int x = (getWidth() - drawW) / 2;
+                        int y = (getHeight() - drawH) / 2 + 4;
+                        g.drawImage(bubbleEmojiImage, x, y, drawW, drawH, null);
+                    } else {
+                        g.setFont(bubbleFont);
+                        g.setColor(new Color(65, 55, 45));
+                        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
+                            RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                        FontMetrics fm = g.getFontMetrics();
+                        int centerY = (int) Math.round(getHeight() * 0.54);
+                        int y = centerY - bubbleLines.size() * fm.getHeight() / 2 + fm.getAscent();
+                        for (String line : bubbleLines) {
+                            g.drawString(line, (getWidth() - fm.stringWidth(line)) / 2, y);
+                            y += fm.getHeight();
+                        }
                     }
                 } finally { g.dispose(); }
             }
@@ -331,6 +346,7 @@ public class DesktopPetWindow extends JWindow {
         }
         // 보낸 사람 또는 메시지가 null이면 표시하지 않는다.
         if (sender == null || message == null) return;
+        bubbleEmojiImage = null;
         // 닉네임 없이 메시지만 표시하며 실제 글꼴 폭으로 크기를 계산한다.
         layoutBubble(message, bubble.getContentPane().getFontMetrics(bubbleFont));
         bubble.getContentPane().repaint();
@@ -342,7 +358,38 @@ public class DesktopPetWindow extends JWindow {
         }
     }
 
+    // 이모티콘 ID에 대응하는 이미지를 말풍선 중앙에 표시한다.
+    public void showEmojiBubble(String emojiId) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> showEmojiBubble(emojiId));
+            return;
+        }
+        if (emojiId == null || emojiId.trim().isEmpty()) return;
+        BufferedImage image = loadEmojiImage(emojiId);
+        if (image == null) return;
+        bubbleEmojiImage = image;
+        bubbleLines = java.util.Collections.emptyList();
+        layoutEmojiBubble(image);
+        bubble.getContentPane().repaint();
+        updateBubblePosition();
+        if (isVisible()) {
+            bubble.setVisible(true);
+            bubbleHideTimer.restart();
+        }
+    }
+
     // 최대 크기의 안전한 중앙 영역에서 글자 단위로 줄바꿈한다.
+    private BufferedImage loadEmojiImage(String emojiId) {
+        try {
+            URL emojiUrl = getClass().getResource(
+                "/chiikawatalk/resources/emoticons/" + emojiId + ".png");
+            return emojiUrl == null ? null : ImageIO.read(emojiUrl);
+        } catch (IOException ex) {
+            System.err.println("이모티콘 이미지 로딩 실패: " + emojiId);
+            return null;
+        }
+    }
+
     private void layoutBubble(String message, FontMetrics fm) {
         int maxTextWidth = (int) (BUBBLE_WIDTH * 0.64);
         java.util.List<String> lines = new java.util.ArrayList<>();
@@ -380,6 +427,17 @@ public class DesktopPetWindow extends JWindow {
                 Math.max(widthForText, widthForHeight)));
         int height = (int) Math.round(width * (double) BUBBLE_HEIGHT / BUBBLE_WIDTH);
         bubbleLines = lines;
+        bubble.setSize(width, height);
+    }
+
+    // 이모티콘 말풍선은 안전 영역 안에 아이콘이 충분히 들어가도록 가로 크기를 계산한다.
+    private void layoutEmojiBubble(BufferedImage image) {
+        int widthForImage = (int) Math.ceil((image.getWidth() + 16) / 0.52);
+        int heightForImage = (int) Math.ceil((image.getHeight() + 16) / 0.48
+                * BUBBLE_WIDTH / (double) BUBBLE_HEIGHT);
+        int width = Math.min(BUBBLE_WIDTH, Math.max(MIN_BUBBLE_WIDTH,
+                Math.max(widthForImage, heightForImage)));
+        int height = (int) Math.round(width * (double) BUBBLE_HEIGHT / BUBBLE_WIDTH);
         bubble.setSize(width, height);
     }
 

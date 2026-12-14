@@ -437,9 +437,14 @@ public class ChatClientView extends JFrame {
 
                 case "EMOJI":
 
-                    if (data.length == 4 && Integer.parseInt(data[1]) == currentRoomId)
+                    if (data.length == 4 && Integer.parseInt(data[1]) == currentRoomId) {
 
                         AppendEmoji(data[2], data[3]);
+
+                        if (!data[2].equalsIgnoreCase(UserName)) {
+                            petManager.showEmoji(data[2], data[3]);
+                        }
+                    }
 
                     break;
 
@@ -507,7 +512,7 @@ public class ChatClientView extends JFrame {
 
         String[] ids = {"chiikawa_happy", "hachiware_love", "usagi_surprise"};
 
-        String[] names = {"치이카와 기쁨", "하치와레 하트", "우사기 놀람"};
+        String[] names = {"치이카와 슬픔", "하치와레 기쁨", "우사기 하트"};
 
         JDialog dialog = new JDialog(this, "이모티콘 선택", true);
 

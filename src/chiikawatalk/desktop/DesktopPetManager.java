@@ -82,6 +82,17 @@ public class DesktopPetManager {
         });
     }
 
+    // 채팅 이모티콘을 말풍선 이미지로 표시한다.
+    public void showEmoji(String nickname, String emojiId) {
+        onEdt(() -> {
+            DesktopPetWindow pet = pets.get(nickname);
+            if (pet != null && pet.isVisible()) {
+                pet.showEmojiBubble(emojiId);
+                if (soundEnabled) pet.playNotification();
+            }
+        });
+    }
+
     // 모든 캐릭터의 말풍선만 숨긴다.
     public void hideBubbles() {
         onEdt(() -> {
